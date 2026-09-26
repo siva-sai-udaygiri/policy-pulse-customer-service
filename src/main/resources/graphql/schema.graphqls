@@ -1,0 +1,115 @@
+enum CustomerStatus {
+    ACTIVE
+    INACTIVE
+}
+
+enum RelationshipType {
+    PRIMARY_HOLDER
+    SECONDARY_HOLDER
+    BENEFICIARY
+}
+
+enum PreferredLanguage {
+    ENGLISH
+    SPANISH
+    HINDI
+}
+
+input CreateCustomerInput {
+    customerNumber: String!
+    firstName: String!
+    lastName: String!
+    email: String!
+    phoneNumber: String
+    status: CustomerStatus!
+}
+
+input UpdateCustomerInput {
+    firstName: String
+    lastName: String
+    email: String
+    phoneNumber: String
+    status: CustomerStatus
+}
+
+input LinkPolicyInput {
+    policyId: ID!
+    relationshipType: RelationshipType!
+}
+
+input CustomerPreferenceInput {
+    emailNotifications: Boolean!
+    smsNotifications: Boolean!
+    preferredLanguage: PreferredLanguage!
+}
+
+type CustomerPolicy {
+    id: ID!
+    policyId: ID!
+    relationshipType: RelationshipType!
+    createdAt: String!
+}
+
+type CustomerPreference {
+    id: ID!
+    emailNotifications: Boolean!
+    smsNotifications: Boolean!
+    preferredLanguage: PreferredLanguage!
+    createdAt: String!
+    updatedAt: String!
+}
+
+type Customer {
+    id: ID!
+    customerNumber: String!
+    firstName: String!
+    lastName: String!
+    email: String!
+    phoneNumber: String
+    status: CustomerStatus!
+    createdAt: String!
+    updatedAt: String!
+    policies: [CustomerPolicy!]!
+    preferences: CustomerPreference
+}
+
+type CustomerPage {
+    content: [Customer!]!
+    page: Int!
+    size: Int!
+    totalElements: Int!
+    totalPages: Int!
+}
+
+type Query {
+    customer(id: ID!): Customer
+
+    customers(
+        page: Int = 0
+        size: Int = 10
+        status: CustomerStatus
+        sortBy: String = "id"
+        sortDir: String = "asc"
+    ): CustomerPage!
+}
+
+type Mutation {
+    createCustomer(input: CreateCustomerInput!): Customer!
+
+    updateCustomer(
+        id: ID!
+        input: UpdateCustomerInput!
+    ): Customer!
+
+    deleteCustomer(id: ID!): Boolean!
+
+    linkPolicyToCustomer(
+        customerId: ID!
+        input: LinkPolicyInput!
+    ): CustomerPolicy!
+
+    setCustomerPreferences(
+        customerId: ID!
+        input: CustomerPreferenceInput!
+    ): CustomerPreference!
+}
