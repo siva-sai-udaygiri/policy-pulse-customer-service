@@ -1,13 +1,14 @@
 server:
-  port: 8082
+  port: ${SERVER_PORT:8082}
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/policypulse_customer
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/policypulse_customer}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
 
@@ -16,4 +17,38 @@ spring:
 
   graphql:
     graphiql:
-      enabled: true
+      enabled: ${GRAPHIQL_ENABLED:false}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+      allowed-methods: GET,POST,OPTIONS
+      allowed-headers: Content-Type,Authorization
+
+clients:
+  policy:
+    base-url: ${POLICY_SERVICE_URL:http://localhost:8080}
+    timeout: ${POLICY_SERVICE_TIMEOUT:PT3S}
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:${server.port}}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# JWT issuer remains the browser-visible identity URL; JWKS may use an internal network URL.
+security:
+  jwt:
+    issuer: ${OIDC_ISSUER:http://localhost:8180/realms/policy-pulse}
+    jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8180/realms/policy-pulse/protocol/openid-connect/certs}
+    audience: customer-service
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  service-client:
+    client-id: policy-pulse-customer
+    client-secret: ${CUSTOMER_CLIENT_SECRET:}
+    token-uri: ${OIDC_TOKEN_URI:http://localhost:8180/realms/policy-pulse/protocol/openid-connect/token}

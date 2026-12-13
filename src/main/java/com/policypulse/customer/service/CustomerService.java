@@ -1,6 +1,7 @@
 package com.policypulse.customer.service;
 
 import com.policypulse.customer.domain.Customer;
+import com.policypulse.customer.client.PolicyServiceClient;
 import com.policypulse.customer.domain.CustomerPolicy;
 import com.policypulse.customer.domain.CustomerPreference;
 import com.policypulse.customer.dto.*;
@@ -23,10 +24,13 @@ import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 public class CustomerService {
+    private static final Set<String> SORT_FIELDS = Set.of(
+            "id", "customerNumber", "firstName", "lastName", "email", "status", "createdAt", "updatedAt");
 
     private final CustomerRepository customerRepository;
     private final CustomerMapper customerMapper;
@@ -34,6 +38,7 @@ public class CustomerService {
     private final CustomerPolicyMapper customerPolicyMapper;
     private final CustomerPreferenceRepository customerPreferenceRepository;
     private final CustomerPreferenceMapper customerPreferenceMapper;
+    private final PolicyServiceClient policyServiceClient;
 
     public CustomerService(
             CustomerRepository customerRepository,
@@ -41,7 +46,8 @@ public class CustomerService {
             CustomerPolicyRepository customerPolicyRepository,
             CustomerPolicyMapper customerPolicyMapper,
             CustomerPreferenceRepository customerPreferenceRepository,
-            CustomerPreferenceMapper customerPreferenceMapper) {
+            CustomerPreferenceMapper customerPreferenceMapper,
+            PolicyServiceClient policyServiceClient) {
 
         this.customerRepository = customerRepository;
         this.customerMapper = customerMapper;
@@ -49,6 +55,7 @@ public class CustomerService {
         this.customerPolicyMapper = customerPolicyMapper;
         this.customerPreferenceRepository = customerPreferenceRepository;
         this.customerPreferenceMapper = customerPreferenceMapper;
+        this.policyServiceClient = policyServiceClient;
     }
 
     @Transactional
@@ -59,7 +66,7 @@ public class CustomerService {
         }
 
         if (customerRepository.existsByEmail(input.email())) {
-            throw new CustomerAlreadyExistsException("Customer number already exists");
+            throw new CustomerAlreadyExistsException("Email already exists");
         }
 
         Customer customer = customerMapper.toEntity(input);
@@ -96,7 +103,7 @@ public class CustomerService {
             if (!input.email().equals(customer.getEmail())
                     && customerRepository.existsByEmail(input.email())) {
 
-                throw new IllegalArgumentException("Email already exists");
+                throw new CustomerAlreadyExistsException("Email already exists");
             }
 
             customer.setEmail(input.email());
@@ -147,6 +154,8 @@ public class CustomerService {
         CustomerPolicy customerPolicy =
                 customerPolicyMapper.toEntity(customer, input);
 
+        policyServiceClient.requirePolicy(input.policyId());
+
         CustomerPolicy savedCustomerPolicy =
                 customerPolicyRepository.save(customerPolicy);
 
@@ -184,6 +193,16 @@ public class CustomerService {
             CustomerStatus status,
             String sortBy,
             String sortDir) {
+
+        if (page == null || page < 0 || size == null || size < 1 || size > 100) {
+            throw new IllegalArgumentException("page must be non-negative and size must be between 1 and 100");
+        }
+        if (sortBy == null || !SORT_FIELDS.contains(sortBy)) {
+            throw new IllegalArgumentException("Unsupported customer sort field");
+        }
+        if (!"asc".equalsIgnoreCase(sortDir) && !"desc".equalsIgnoreCase(sortDir)) {
+            throw new IllegalArgumentException("sortDir must be asc or desc");
+        }
 
         Sort.Direction direction =
                 "desc".equalsIgnoreCase(sortDir)
@@ -252,5 +271,18 @@ public class CustomerService {
                         preference -> preference.getCustomer().getId(),
                         customerPreferenceMapper::toResponse
                 ));
+    }
+    @Transactional(readOnly = true)
+    public List<CustomerResponse> getCustomersByPolicyId(Long policyId) {
+
+        if (policyId == null || policyId <= 0) {
+            throw new IllegalArgumentException("policyId must be positive");
+        }
+
+        return customerPolicyRepository.findByPolicyId(policyId)
+                .stream()
+                .map(customerPolicy -> customerPolicy.getCustomer())
+                .map(customerMapper::toResponse)
+                .toList();
     }
 }

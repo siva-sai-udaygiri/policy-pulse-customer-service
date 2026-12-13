@@ -2,6 +2,10 @@ package com.policypulse.customer.repository;
 
 import com.policypulse.customer.domain.Customer;
 import com.policypulse.customer.domain.CustomerStatus;
+import com.policypulse.customer.domain.CustomerPolicy;
+import com.policypulse.customer.domain.RelationshipType;
+import jakarta.persistence.EntityManager;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -24,6 +28,37 @@ class CustomerRepositoryIntegrationTest {
 
     @Autowired
     private CustomerRepository customerRepository;
+
+    @Autowired
+    private CustomerPolicyRepository customerPolicyRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    void policyLookupReturnsAllLinkedCustomersWithContactsFetched() {
+        for (int number = 1; number <= 2; number++) {
+            Customer customer = new Customer();
+            customer.setCustomerNumber("LINKED-" + number);
+            customer.setFirstName("Linked");
+            customer.setLastName("Customer");
+            customer.setEmail("linked" + number + "@example.com");
+            customer.setStatus(CustomerStatus.ACTIVE);
+            customerRepository.save(customer);
+            CustomerPolicy relationship = new CustomerPolicy();
+            relationship.setCustomer(customer);
+            relationship.setPolicyId(88L);
+            relationship.setRelationshipType(RelationshipType.PRIMARY_HOLDER);
+            customerPolicyRepository.save(relationship);
+        }
+        entityManager.flush();
+        entityManager.clear();
+
+        var relationships = customerPolicyRepository.findByPolicyId(88L);
+
+        assertEquals(2, relationships.size());
+        relationships.forEach(relationship -> assertTrue(Hibernate.isInitialized(relationship.getCustomer())));
+    }
 
     @Test
     void shouldSaveAndFindCustomerByCustomerNumber() {

@@ -83,6 +83,7 @@ type CustomerPage {
 
 type Query {
     customer(id: ID!): Customer
+    customersByPolicyId(policyId: ID!): [Customer!]!
 
     customers(
         page: Int = 0
